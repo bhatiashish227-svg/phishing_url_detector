@@ -1,0 +1,117 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PhishGuard — Phishing URL Detection System{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{% static 'css/cyber.css' %}" rel="stylesheet">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <nav class="navbar navbar-expand-lg cyber-navbar">
+    <div class="container">
+      <a class="brand-mark" href="{% if user.is_authenticated %}{% url 'scanner:dashboard' %}{% else %}{% url 'accounts:login' %}{% endif %}">
+        <span class="brand-shield">
+          <i class="bi bi-shield-lock-fill"></i>
+        </span>
+        <span>
+          Phish<span class="text-cyan">Guard</span>
+          <small class="d-none d-sm-inline text-secondary fw-normal ms-1" style="font-size:0.72rem;">URL Scanner</small>
+        </span>
+      </a>
+
+      <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="mainNav">
+        {% if user.is_authenticated %}
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 gap-1">
+            <li class="nav-item">
+              <a class="nav-link cyber-nav-link {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'scan_detail' %}active{% endif %}" href="{% url 'scanner:dashboard' %}">
+                <i class="bi bi-speedometer2 me-1"></i>Dashboard
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link cyber-nav-link {% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'scanner:history' %}">
+                <i class="bi bi-clock-history me-1"></i>Scan History
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link cyber-nav-link {% if request.resolver_match.url_name == 'examples' %}active{% endif %}" href="{% url 'scanner:examples' %}">
+                <i class="bi bi-flask me-1"></i>Safe Examples
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link cyber-nav-link {% if request.resolver_match.url_name == 'about' %}active{% endif %}" href="{% url 'scanner:about' %}">
+                <i class="bi bi-info-circle me-1"></i>Methodology
+              </a>
+            </li>
+            {% if user.is_staff %}
+              <li class="nav-item">
+                <a class="nav-link cyber-nav-link" href="{% url 'admin:index' %}">
+                  <i class="bi bi-gear me-1"></i>Admin
+                </a>
+              </li>
+            {% endif %}
+          </ul>
+
+          <div class="d-flex align-items-center gap-2">
+            <span class="user-pill">
+              <i class="bi bi-person-circle text-cyan"></i>
+              <span>{{ user.username }}</span>
+            </span>
+            <form method="post" action="{% url 'accounts:logout' %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-cyber-outline btn-sm">
+                <i class="bi bi-box-arrow-right me-1"></i>Logout
+              </button>
+            </form>
+          </div>
+        {% else %}
+          <div class="ms-auto d-flex gap-2 mt-2 mt-lg-0">
+            <a href="{% url 'accounts:login' %}" class="btn btn-cyber-outline btn-sm">Login</a>
+            <a href="{% url 'accounts:register' %}" class="btn btn-cyber btn-sm">Register</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <main class="app-main">
+    <div class="container">
+      {% if messages %}
+        <div class="mb-3">
+          {% for message in messages %}
+            <div class="alert cyber-alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show py-2 px-3" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="cyber-footer">
+    <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+      <div>
+        <i class="bi bi-shield-check text-cyan me-1"></i>
+        <strong>Offline Static Analysis Only</strong> — Submitted URLs are never visited, fetched, or executed.
+      </div>
+      <div class="text-md-end">
+        Heuristic scoring is educational and <strong>not 100% accurate</strong>. Always verify domains independently.
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  {% block extra_scripts %}{% endblock %}
+  <script src="{% static 'js/dashboard.js' %}"></script>
+</body>
+</html>

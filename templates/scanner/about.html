@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Methodology — PhishGuard{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h4 fw-bold mb-1"><i class="bi bi-shield-shaded text-cyan me-2"></i>Detection Methodology &amp; Limitations</h1>
+  <p class="text-secondary small mb-0">
+    How PhishGuard calculates a transparent, static phishing risk score without contacting the target server.
+  </p>
+</div>
+
+<div class="alert cyber-alert alert-warning mb-4">
+  <strong><i class="bi bi-exclamation-triangle me-1"></i>Important Limitation:</strong>
+  Heuristic URL detection is <strong>not 100% accurate</strong>. Sophisticated attackers register clean-looking HTTPS
+  domains with no suspicious keywords (false negatives), while legitimate enterprise portals occasionally use long query
+  strings or multiple subdomains (false positives). Always treat this score as a triage aid, not a guarantee of safety.
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="cyber-card h-100 p-3">
+      <div class="status-badge legit mb-2">0 – 29 Points</div>
+      <h2 class="h6 fw-bold">Legitimate (Low Risk)</h2>
+      <p class="small text-secondary mb-0">Few or no lexical phishing indicators matched. Still confirm the domain matches the organization you expect.</p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="cyber-card h-100 p-3">
+      <div class="status-badge suspicious mb-2">30 – 59 Points</div>
+      <h2 class="h6 fw-bold">Suspicious (Moderate Risk)</h2>
+      <p class="small text-secondary mb-0">Multiple warning patterns detected (e.g., shortener + HTTP, or deep subdomains + lure keywords). Avoid entering credentials.</p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="cyber-card h-100 p-3">
+      <div class="status-badge high-risk mb-2">60 – 100 Points</div>
+      <h2 class="h6 fw-bold">High Risk</h2>
+      <p class="small text-secondary mb-0">Strong combination of deceptive patterns (e.g., IP host, <code>@</code> masking, punycode, credential terms). Do not open.</p>
+    </div>
+  </div>
+</div>
+
+<section class="cyber-card mb-4">
+  <div class="cyber-card-header">
+    <h2 class="cyber-card-title"><i class="bi bi-list-check text-cyan"></i>Heuristic Scoring Rubric (Capped at 100)</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table cyber-table align-middle">
+      <thead>
+        <tr>
+          <th>Rule</th>
+          <th>Max Points</th>
+          <th>What It Checks</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for name, pts, desc in rules_rubric %}
+          <tr>
+            <td class="fw-semibold">{{ name }}</td>
+            <td class="font-mono text-cyan">{{ pts }} pts</td>
+            <td class="small text-secondary">{{ desc }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="cyber-card-title"><i class="bi bi-lock text-cyan"></i>Security Architecture Safeguards</h2>
+  </div>
+  <div class="cyber-card-body">
+    <ul class="small text-secondary mb-0 ps-3" style="line-height:1.85;">
+      <li><strong>No live fetching:</strong> Uses only Python stdlib (<code>urllib.parse</code>, <code>ipaddress</code>, <code>re</code>) — zero HTTP, socket, or DNS calls.</li>
+      <li><strong>Inert rendering:</strong> Submitted URLs are always HTML-escaped and displayed as plain text, never as clickable anchors.</li>
+      <li><strong>Input validation:</strong> Rejects empty input, whitespace, control characters, oversized URLs (&gt;2048 chars), invalid ports, and non-HTTP(S) schemes like <code>javascript:</code>, <code>data:</code>, or <code>file:</code>.</li>
+      <li><strong>CSRF &amp; session protection:</strong> Every state-changing endpoint (scan, logout, delete) requires POST + <code>{% templatetag openblock %} csrf_token {% templatetag closeblock %}</code>.</li>
+      <li><strong>Per-user isolation:</strong> Scan history and detail pages enforce strict ownership checks (except superusers).</li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

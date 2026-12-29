@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Safe Test Examples — PhishGuard{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h4 fw-bold mb-1"><i class="bi bi-flask text-cyan me-2"></i>Safe Local Test Examples</h1>
+  <p class="text-secondary small mb-0">
+    All examples use RFC 2606 reserved domains (<code>example.com</code>, <code>example.edu</code>),
+    RFC 5737 documentation IP space (<code>192.0.2.x</code>), or synthetic paths.
+    No example is ever opened or resolved over the network.
+  </p>
+</div>
+
+<div class="row g-3">
+  {% for item in examples %}
+    <div class="col-md-6">
+      <div class="cyber-card h-100 d-flex flex-column">
+        <div class="cyber-card-header">
+          <h2 class="cyber-card-title">{{ item.title }}</h2>
+          <span class="status-badge {{ item.expected_class }}">Expected: {{ item.expected }}</span>
+        </div>
+        <div class="cyber-card-body d-flex flex-column flex-grow-1">
+          <div class="url-display mb-3">{{ item.url }}</div>
+          <p class="small text-secondary mb-3 flex-grow-1">{{ item.notes }}</p>
+          <div class="d-flex gap-2">
+            <form method="post" action="{% url 'scanner:scan_submit' %}">
+              {% csrf_token %}
+              <input type="hidden" name="url" value="{{ item.url }}">
+              <button type="submit" class="btn btn-cyber btn-sm">
+                <i class="bi bi-radar me-1"></i>Scan Now
+              </button>
+            </form>
+            <a href="{% url 'scanner:dashboard' %}?sample={{ item.key }}" class="btn btn-cyber-outline btn-sm">
+              Load in Scanner
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

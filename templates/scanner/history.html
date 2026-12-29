@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Scan History — PhishGuard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 fw-bold mb-1">Scan History</h1>
+    <p class="text-secondary small mb-0">
+      Showing <strong class="text-light">{{ total_matching }}</strong> stored SQLite record{{ total_matching|pluralize }}.
+    </p>
+  </div>
+  <a href="{% url 'scanner:dashboard' %}" class="btn btn-cyber btn-sm">
+    <i class="bi bi-plus-lg me-1"></i>New URL Scan
+  </a>
+</div>
+
+<!-- Filter Bar -->
+<section class="cyber-card mb-3">
+  <div class="cyber-card-body py-3">
+    <form method="get" action="{% url 'scanner:history' %}" class="row g-2 align-items-center">
+      <div class="col-md-5">
+        <div class="input-group">
+          <span class="input-group-text bg-transparent border-secondary border-opacity-25 text-secondary">
+            <i class="bi bi-search"></i>
+          </span>
+          <input type="text" name="q" value="{{ query }}" class="form-control cyber-input" placeholder="Search hostname or URL...">
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-md-3">
+        <select name="classification" class="form-select cyber-select">
+          <option value="">All Classifications</option>
+          <option value="legitimate" {% if classification == 'legitimate' %}selected{% endif %}>Legitimate (0–29)</option>
+          <option value="suspicious" {% if classification == 'suspicious' %}selected{% endif %}>Suspicious (30–59)</option>
+          <option value="high_risk" {% if classification == 'high_risk' %}selected{% endif %}>High Risk (60–100)</option>
+        </select>
+      </div>
+
+      <div class="col-sm-6 col-md-2">
+        <select name="sort" class="form-select cyber-select">
+          <option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest First</option>
+          <option value="oldest" {% if sort_by == 'oldest' %}selected{% endif %}>Oldest First</option>
+          <option value="highest_risk" {% if sort_by == 'highest_risk' %}selected{% endif %}>Highest Risk</option>
+          <option value="lowest_risk" {% if sort_by == 'lowest_risk' %}selected{% endif %}>Lowest Risk</option>
+        </select>
+      </div>
+
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-cyber-outline w-100">Filter</button>
+        {% if query or classification %}
+          <a href="{% url 'scanner:history' %}" class="btn btn-cyber-outline" title="Reset filters">
+            <i class="bi bi-x-lg"></i>
+          </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- History Table -->
+<section class="cyber-card">
+  <div class="table-responsive">
+    <table class="table cyber-table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Hostname / URL</th>
+          <th>Scheme</th>
+          <th>Score</th>
+          <th>Classification</th>
+          <th>Rules Hit</th>
+          <th>Scanned</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scan in page_obj %}
+          <tr>
+            <td class="font-mono small text-muted">{{ scan.pk }}</td>
+            <td>
+              <div class="fw-semibold font-mono" style="font-size:0.85rem;">{{ scan.hostname }}</div>
+              <div class="url-inline-mono text-muted" title="{{ scan.original_url }}">{{ scan.original_url }}</div>
+            </td>
+            <td>
+              <span class="font-mono small {% if scan.scheme == 'https' %}text-success{% else %}text-warning{% endif %}">
+                {{ scan.scheme|upper }}
+              </span>
+            </td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <span class="font-mono fw-semibold">{{ scan.risk_score }}</span>
+                <div class="mini-score-bar">
+                  <div class="mini-score-fill {{ scan.badge_class }}" style="width: {{ scan.risk_score }}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span class="status-badge {{ scan.badge_class }}">{{ scan.get_classification_display }}</span>
+            </td>
+            <td class="font-mono small text-secondary">{{ scan.triggered_count }}/{{ scan.total_rules }}</td>
+            <td class="small text-secondary">{{ scan.created_at|date:"Y-m-d H:i" }}</td>
+            <td class="text-end text-nowrap">
+              <a href="{% url 'scanner:scan_detail' scan.pk %}" class="btn btn-cyber-outline btn-sm me-1">Report</a>
+              <form method="post" action="{% url 'scanner:scan_delete' scan.pk %}" class="d-inline" data-confirm="Delete scan #{{ scan.pk }}?">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-cyber-danger btn-sm" title="Delete scan">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="8" class="text-center py-5 text-secondary">
+              <i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
+              No matching scans found.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+    <div class="cyber-card-body border-top border-secondary border-opacity-25 py-3">
+      <nav aria-label="Scan history pagination">
+        <ul class="pagination pagination-sm justify-content-center mb-0">
+          {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ query|urlencode }}&classification={{ classification|urlencode }}&sort={{ sort_by|urlencode }}">Previous</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">Previous</span></li>
+          {% endif %}
+
+          <li class="page-item active">
+            <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+          </li>
+
+          {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ query|urlencode }}&classification={{ classification|urlencode }}&sort={{ sort_by|urlencode }}">Next</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">Next</span></li>
+          {% endif %}
+        </ul>
+      </nav>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

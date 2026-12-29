@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Scan Report #{{ scan.pk }} — PhishGuard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <a href="{% url 'scanner:dashboard' %}" class="text-secondary text-decoration-none small">
+      <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+    </a>
+    <h1 class="h4 fw-bold mt-1 mb-0">Heuristic Scan Report <span class="text-cyan font-mono">#{{ scan.pk }}</span></h1>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'scanner:history' %}" class="btn btn-cyber-outline btn-sm">
+      <i class="bi bi-clock-history me-1"></i>History
+    </a>
+    <form method="post" action="{% url 'scanner:scan_delete' scan.pk %}" data-confirm="Delete this scan record from SQLite?">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-cyber-danger btn-sm">
+        <i class="bi bi-trash me-1"></i>Delete Scan
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Top Summary Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="cyber-card h-100 text-center p-4 d-flex flex-column justify-content-center">
+      <div class="score-gauge {{ scan.badge_class }} mb-3" style="--score-pct: {{ scan.risk_score }}%;">
+        <div class="score-gauge-inner">
+          <div class="score-gauge-number">{{ scan.risk_score }}</div>
+          <div class="score-gauge-label">Risk / 100</div>
+        </div>
+      </div>
+
+      <div class="mb-2">
+        <span class="status-badge {{ scan.badge_class }}" style="font-size:0.86rem;padding:0.4rem 1rem;">
+          {% if scan.classification == 'legitimate' %}
+            <i class="bi bi-shield-check"></i>
+          {% elif scan.classification == 'suspicious' %}
+            <i class="bi bi-exclamation-triangle"></i>
+          {% else %}
+            <i class="bi bi-shield-exclamation"></i>
+          {% endif %}
+          {{ scan.get_classification_display }}
+        </span>
+      </div>
+
+      <div class="small text-secondary mt-2">
+        Triggered <strong class="text-light">{{ scan.triggered_count }}</strong> of {{ scan.total_rules }} heuristic rules
+        {% if scan.components.raw_score and scan.components.raw_score > 100 %}
+          <br><span class="text-muted">(Raw sum {{ scan.components.raw_score }}, capped at 100)</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-link-45deg text-cyan"></i>Inspected URL (Inert Text Only)</h2>
+        <button type="button" class="btn btn-cyber-outline btn-sm" data-copy-target="inspected-url-text">
+          <i class="bi bi-clipboard me-1"></i>Copy
+        </button>
+      </div>
+      <div class="cyber-card-body">
+        <div class="url-display mb-3" id="inspected-url-text">{{ scan.original_url }}</div>
+
+        <div class="alert cyber-alert {% if scan.classification == 'high_risk' %}alert-danger{% elif scan.classification == 'suspicious' %}alert-warning{% else %}alert-success{% endif %} small py-2 px-3 mb-3">
+          <i class="bi bi-shield-shaded me-1"></i>{{ scan.safe_advisory }}
+        </div>
+
+        <div class="row g-2 small text-secondary">
+          <div class="col-sm-4">
+            <span class="text-muted d-block">Scanned At (UTC)</span>
+            <span class="text-light font-mono">{{ scan.created_at|date:"Y-m-d H:i:s" }}</span>
+          </div>
+          <div class="col-sm-4">
+            <span class="text-muted d-block">URL Length</span>
+            <span class="text-light font-mono">{{ scan.url_length }} chars</span>
+          </div>
+          <div class="col-sm-4">
+            <span class="text-muted d-block">Analyst</span>
+            <span class="text-light">{{ scan.user.username }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- URL Anatomy Breakdown -->
+<section class="cyber-card mb-4">
+  <div class="cyber-card-header">
+    <h2 class="cyber-card-title"><i class="bi bi-diagram-3 text-cyan"></i>URL Anatomy Breakdown</h2>
+    <span class="text-muted small">Parsed via Python <code>urllib.parse</code></span>
+  </div>
+  <div class="cyber-card-body">
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <div class="anatomy-cell">
+          <div class="anatomy-key">Scheme</div>
+          <div class="anatomy-val {% if scan.scheme == 'https' %}text-success{% else %}text-warning{% endif %}">{{ scan.components.scheme|default:scan.scheme }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="anatomy-cell">
+          <div class="anatomy-key">Subdomain(s)</div>
+          <div class="anatomy-val">{{ scan.components.subdomain|default:"—" }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="anatomy-cell">
+          <div class="anatomy-key">Registered Domain</div>
+          <div class="anatomy-val text-cyan">{{ scan.components.registered_domain|default:scan.hostname }}</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="anatomy-cell">
+          <div class="anatomy-key">Port</div>
+          <div class="anatomy-val">{{ scan.components.port|default:"—" }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="anatomy-cell">
+          <div class="anatomy-key">Path</div>
+          <div class="anatomy-val">{{ scan.components.path|default:"/" }}</div>
+        </div>
+      </div>
+      <div class="col-md-5">
+        <div class="anatomy-cell">
+          <div class="anatomy-key">Query String ({{ scan.components.query_params_count|default:0 }} params)</div>
+          <div class="anatomy-val">{{ scan.components.query|default:"—" }}</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="anatomy-cell">
+          <div class="anatomy-key">TLD / Userinfo</div>
+          <div class="anatomy-val">
+            {{ scan.components.tld|default:"—" }}
+            {% if scan.components.has_userinfo %}
+              <span class="severity-pill high ms-1">'@' Present</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Transparent Rule-by-Rule Scoring -->
+<div class="row g-3">
+  <div class="col-lg-7">
+    <section class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title">
+          <i class="bi bi-exclamation-diamond text-warning"></i>Triggered Risk Indicators ({{ triggered_findings|length }})
+        </h2>
+      </div>
+      <div class="cyber-card-body">
+        {% for f in triggered_findings %}
+          <div class="finding-item triggered {{ f.severity }}">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+              <div class="fw-semibold">
+                {{ f.name }}
+                <span class="severity-pill {{ f.severity }} ms-1">{{ f.severity }}</span>
+              </div>
+              <span class="font-mono fw-bold" style="color:{% if f.severity == 'high' %}#f87171{% elif f.severity == 'medium' %}#fbbf24{% else %}#60a5fa{% endif %};white-space:nowrap;">
+                +{{ f.points }} / {{ f.max_points }} pts
+              </span>
+            </div>
+            <div class="font-mono small text-cyan mb-1">{{ f.evidence }}</div>
+            <div class="small text-secondary">{{ f.explanation }}</div>
+          </div>
+        {% empty %}
+          <div class="text-center py-4 text-secondary">
+            <i class="bi bi-shield-check fs-1 d-block mb-2" style="color:var(--status-legit);"></i>
+            No heuristic risk rules were triggered for this URL.
+            <div class="small text-muted mt-1">Always verify the domain and sender before trusting any link.</div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-5">
+    <section class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title">
+          <i class="bi bi-check2-circle text-success"></i>Passed Checks ({{ passed_findings|length }})
+        </h2>
+      </div>
+      <div class="cyber-card-body">
+        {% for f in passed_findings %}
+          <div class="finding-item passed">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <span class="fw-semibold small">{{ f.name }}</span>
+              <span class="font-mono small text-success">0 / {{ f.max_points }} pts</span>
+            </div>
+            <div class="font-mono text-secondary" style="font-size:0.78rem;">{{ f.evidence }}</div>
+          </div>
+        {% empty %}
+          <div class="text-center py-4 text-secondary small">All heuristic rules triggered indicators.</div>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

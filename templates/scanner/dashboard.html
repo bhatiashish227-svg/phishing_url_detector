@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — PhishGuard{% endblock %}
+
+{% block content %}
+<!-- Hero URL Scanner -->
+<section class="scanner-hero mb-4">
+  <div class="row align-items-center g-4">
+    <div class="col-lg-8">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <span class="status-badge legit" style="font-size:0.7rem;">
+          <i class="bi bi-wifi-off"></i> Offline Static Engine
+        </span>
+        <span class="text-secondary small">Zero network requests · Rule-based scoring</span>
+      </div>
+      <h1 class="h3 fw-bold mb-1">Phishing URL Detection Console</h1>
+      <p class="text-secondary small mb-3">
+        Submit an <code>http://</code> or <code>https://</code> URL for transparent structural and lexical analysis.
+        Submitted links are <strong>never visited, resolved, or executed</strong>.
+      </p>
+
+      <form method="post" action="{% url 'scanner:scan_submit' %}" id="url-scan-form" novalidate>
+        {% csrf_token %}
+        <div class="input-group input-group-lg flex-column flex-sm-row gap-2">
+          {{ form.url }}
+          <button type="submit" class="btn btn-cyber px-4 flex-shrink-0">
+            <i class="bi bi-radar me-1"></i>Analyze URL
+          </button>
+        </div>
+
+        <div id="client-url-feedback" class="text-danger small mt-2 d-none" role="alert"></div>
+        {% for error in form.url.errors %}
+          <div class="text-danger small mt-2" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ error }}
+          </div>
+        {% endfor %}
+      </form>
+
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+        <span class="text-muted small">Safe local test samples:</span>
+        {% for sample in quick_examples %}
+          <button type="button" class="sample-chip" data-sample-url="{{ sample.url }}">
+            {{ sample.title }}
+          </button>
+        {% endfor %}
+        <a href="{% url 'scanner:examples' %}" class="small text-cyan text-decoration-none ms-1">
+          View all <i class="bi bi-arrow-right-short"></i>
+        </a>
+      </div>
+    </div>
+
+    <div class="col-lg-4 d-none d-lg-block">
+      <div class="cyber-card p-3" style="background: rgba(7, 13, 24, 0.72);">
+        <div class="small text-secondary text-uppercase fw-semibold mb-2" style="letter-spacing:0.06em;">
+          Classification Thresholds
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="status-badge legit"><i class="bi bi-check-circle"></i> Legitimate</span>
+          <span class="font-mono small text-secondary">0 – 29 pts</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="status-badge suspicious"><i class="bi bi-exclamation-circle"></i> Suspicious</span>
+          <span class="font-mono small text-secondary">30 – 59 pts</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <span class="status-badge high-risk"><i class="bi bi-shield-exclamation"></i> High Risk</span>
+          <span class="font-mono small text-secondary">60 – 100 pts</span>
+        </div>
+        <div class="text-muted" style="font-size:0.74rem;line-height:1.45;">
+          <i class="bi bi-info-circle text-cyan me-1"></i>
+          8 heuristic rules evaluated. Heuristic scores are indicative and not 100% accurate.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- KPI Row (Real SQLite Aggregates) -->
+<section class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Total Scans</div>
+          <div class="kpi-value text-light">{{ stats.total }}</div>
+          <div class="text-muted small mt-1">Avg risk: <span class="font-mono text-cyan">{{ stats.avg_score }}</span>/100</div>
+        </div>
+        <span class="kpi-icon cyan"><i class="bi bi-activity"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Legitimate</div>
+          <div class="kpi-value" style="color: var(--status-legit);">{{ stats.legitimate }}</div>
+          <div class="text-muted small mt-1">Score 0–29</div>
+        </div>
+        <span class="kpi-icon legit"><i class="bi bi-shield-check"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">Suspicious</div>
+          <div class="kpi-value" style="color: var(--status-suspicious);">{{ stats.suspicious }}</div>
+          <div class="text-muted small mt-1">Score 30–59</div>
+        </div>
+        <span class="kpi-icon suspicious"><i class="bi bi-exclamation-triangle"></i></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-xl-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-label">High Risk</div>
+          <div class="kpi-value" style="color: var(--status-high-risk);">{{ stats.high_risk }}</div>
+          <div class="text-muted small mt-1">Score 60–100</div>
+        </div>
+        <span class="kpi-icon high-risk"><i class="bi bi-bug"></i></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Charts Row -->
+<section class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-pie-chart text-cyan"></i>Classification Distribution</h2>
+        <span class="text-muted small">Live SQLite</span>
+      </div>
+      <div class="cyber-card-body d-flex align-items-center justify-content-center" style="min-height:260px;">
+        {% if stats.total > 0 %}
+          <div style="width:100%;height:240px;position:relative;">
+            <canvas id="classificationChart"></canvas>
+          </div>
+        {% else %}
+          <div class="text-center text-secondary py-4">
+            <i class="bi bi-bar-chart-line fs-1 d-block mb-2 opacity-50"></i>
+            <p class="small mb-0">Run your first scan to populate risk distribution metrics.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="cyber-card h-100">
+      <div class="cyber-card-header">
+        <h2 class="cyber-card-title"><i class="bi bi-bar-chart-steps text-cyan"></i>Top Triggered Heuristic Rules</h2>
+        <span class="text-muted small">Recent scans</span>
+      </div>
+      <div class="cyber-card-body d-flex align-items-center justify-content-center" style="min-height:260px;">
+        {% if stats.top_rules %}
+          <div style="width:100%;height:240px;position:relative;">
+            <canvas id="topRulesChart"></canvas>
+          </div>
+        {% else %}
+          <div class="text-center text-secondary py-4">
+            <i class="bi bi-shield-check fs-1 d-block mb-2 opacity-50"></i>
+            <p class="small mb-0">No heuristic alerts triggered yet. Try scanning a suspicious safe test URL.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Recent Scans Table -->
+<section class="cyber-card">
+  <div class="cyber-card-header">
+    <h2 class="cyber-card-title"><i class="bi bi-clock-history text-cyan"></i>Recent URL Scans</h2>
+    <a href="{% url 'scanner:history' %}" class="btn btn-cyber-outline btn-sm">
+      Full History <i class="bi bi-arrow-right ms-1"></i>
+    </a>
+  </div>
+  <div class="table-responsive">
+    <table class="table cyber-table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Hostname / URL</th>
+          <th>Risk Score</th>
+          <th>Classification</th>
+          <th>Rules Hit</th>
+          <th>Scanned</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scan in recent_scans %}
+          <tr>
+            <td>
+              <div class="fw-semibold text-light font-mono" style="font-size:0.86rem;">{{ scan.hostname }}</div>
+              <div class="url-inline-mono text-muted" title="{{ scan.original_url }}">{{ scan.original_url }}</div>
+            </td>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <span class="font-mono fw-semibold">{{ scan.risk_score }}</span>
+                <div class="mini-score-bar">
+                  <div class="mini-score-fill {{ scan.badge_class }}" style="width: {{ scan.risk_score }}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span class="status-badge {{ scan.badge_class }}">
+                {% if scan.classification == 'legitimate' %}
+                  <i class="bi bi-check-circle"></i>
+                {% elif scan.classification == 'suspicious' %}
+                  <i class="bi bi-exclamation-circle"></i>
+                {% else %}
+                  <i class="bi bi-shield-exclamation"></i>
+                {% endif %}
+                {{ scan.get_classification_display }}
+              </span>
+            </td>
+            <td class="font-mono small text-secondary">{{ scan.triggered_count }}/{{ scan.total_rules }}</td>
+            <td class="small text-secondary">{{ scan.created_at|date:"M d, H:i" }}</td>
+            <td class="text-end">
+              <a href="{% url 'scanner:scan_detail' scan.pk %}" class="btn btn-cyber-outline btn-sm">
+                Report
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-5 text-secondary">
+              <i class="bi bi-search fs-2 d-block mb-2 opacity-50"></i>
+              No URLs scanned yet. Use the console above or browse <a href="{% url 'scanner:examples' %}" class="text-cyan">safe test examples</a>.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{{ chart_distribution|json_script:"chart-distribution-data" }}
+{{ chart_rules|json_script:"chart-rules-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+{% endblock %}
